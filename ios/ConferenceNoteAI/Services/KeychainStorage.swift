@@ -12,8 +12,12 @@ final class KeychainStorage {
             kSecAttrAccount as String: key,
             kSecValueData as String: data
         ]
-        SecItemDelete(query as CFDictionary)
-        SecItemAdd(query as CFDictionary, nil)
+        var item = query
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        if SecItemAdd(item as CFDictionary, nil) == errSecDuplicateItem {
+            let match: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrAccount as String: key]
+            SecItemUpdate(match as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        }
     }
 
     func loadToken(for key: String) -> String? {

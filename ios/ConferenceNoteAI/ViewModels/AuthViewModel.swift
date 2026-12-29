@@ -1,4 +1,5 @@
 import Foundation
+import Combine
 
 @MainActor
 final class AuthViewModel: ObservableObject {
@@ -9,12 +10,20 @@ final class AuthViewModel: ObservableObject {
     @Published var user: User?
 
     private let api = APIClient.shared
+    private var cancellables = Set<AnyCancellable>()
 
     init() {
         if KeychainStorage.shared.loadToken(for: "ConferenceNoteAI.jwt") != nil {
             api.disableDemoMode()
             isAuthenticated = true
         }
+
+        NotificationCenter.default.publisher(for: .apiUnauthorized)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                self?.handleUnauthorized()
+            }
+            .store(in: &cancellables)
     }
 
     func login() async {
@@ -52,5 +61,11 @@ final class AuthViewModel: ObservableObject {
         api.enableDemoMode()
         user = User(id: "demo", email: "demo@conference.note.ai")
         isAuthenticated = true
+    }
+
+    private func handleUnauthorized() {
+        user = nil
+        isAuthenticated = false
+        errorMessage = "Your session expired. Please sign in again."
     }
 }

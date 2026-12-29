@@ -17,14 +17,33 @@ const normalizeRows = (rows) =>
   }));
 
 export const indexSessionTranscript = async (sessionId) => {
-  const transcriptResult = await query(
-    'SELECT start_time_seconds, end_time_seconds, text FROM transcript_segments WHERE session_id = $1 ORDER BY start_time_seconds ASC',
-    [sessionId]
-  );
+  const [transcriptResult, photoResult] = await Promise.all([
+    query(
+      'SELECT start_time_seconds, end_time_seconds, text FROM transcript_segments WHERE session_id = $1 ORDER BY start_time_seconds ASC',
+      [sessionId]
+    ),
+    query(
+      `SELECT taken_at_offset_seconds, ocr_text
+       FROM photos
+       WHERE session_id = $1
+         AND ocr_text IS NOT NULL
+         AND BTRIM(ocr_text) <> ''
+       ORDER BY taken_at_offset_seconds ASC`,
+      [sessionId]
+    )
+  ]);
   const segments = transcriptResult.rows;
-  if (!segments.length) return { chunksIndexed: 0 };
 
-  const chunks = chunkTranscriptSegments(segments);
+  const transcriptChunks = chunkTranscriptSegments(segments);
+  const photoChunks = photoResult.rows.map((photo) => ({
+    text: `Slide/photo captured at ${photo.taken_at_offset_seconds ?? 0}s: ${photo.ocr_text}`,
+    start_time_seconds: photo.taken_at_offset_seconds ?? null,
+    end_time_seconds: photo.taken_at_offset_seconds ?? null,
+    speaker: 'slide'
+  }));
+  const chunks = [...transcriptChunks, ...photoChunks];
+  if (!chunks.length) return { chunksIndexed: 0 };
+
   const { embeddings, model } = await getEmbeddings(chunks.map((chunk) => chunk.text));
 
   const client = await getClient();

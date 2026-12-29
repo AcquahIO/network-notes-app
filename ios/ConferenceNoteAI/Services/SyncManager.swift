@@ -10,7 +10,11 @@ final class SyncManager: ObservableObject {
     private let store = LocalStore.shared
     private let network = NetworkMonitor.shared
 
-    private init() {}
+    private init() {
+        NotificationCenter.default.addObserver(forName: .networkBecameReachable, object: nil, queue: .main) { [weak self] _ in
+            Task { await self?.processQueue() }
+        }
+    }
 
     func enqueue(_ job: LocalStore.SyncJob) async {
         var jobs = await store.loadQueue()
@@ -56,7 +60,12 @@ final class SyncManager: ObservableObject {
                 case .uploadPhoto:
                     guard let path = job.photoFilePath else { throw NSError(domain: "Sync", code: 400, userInfo: [NSLocalizedDescriptionKey: "Missing photo file"]) }
                     let takenAt = job.takenAtSeconds ?? 0
-                    _ = try await api.uploadPhoto(sessionId: job.sessionId, fileUrl: path, takenAtSeconds: takenAt)
+                    _ = try await api.uploadPhoto(
+                        sessionId: job.sessionId,
+                        fileUrl: path,
+                        takenAtSeconds: takenAt,
+                        ocrText: job.photoOCRText
+                    )
                     notify(sessionId: job.sessionId)
                     completedIds.insert(job.id)
                 case .sendChat:
@@ -129,4 +138,8 @@ final class SyncManager: ObservableObject {
     private func notify(sessionId: String) {
         NotificationCenter.default.post(name: .syncDidUpdate, object: sessionId)
     }
+}
+
+extension Notification.Name {
+    static let networkBecameReachable = Notification.Name("NetworkBecameReachableNotification")
 }

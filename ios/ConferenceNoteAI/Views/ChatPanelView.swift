@@ -4,56 +4,70 @@ struct ChatPanelView: View {
     let messages: [ChatMessage]
     @Binding var input: String
     let isSending: Bool
-    @Binding var includeExternalReading: Bool
     let isOnline: Bool
     let onSend: () -> Void
+    var expandsMessages = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            Text("Session Chat")
-                .font(Typography.titleM)
-                .foregroundColor(AppColors.textPrimary)
+            ConsoleSectionHeader(title: "Session Chat", subtitle: "Ask anything about this session")
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Spacing.md) {
-                    ForEach(messages) { message in
-                        ChatMessageBubble(message: message)
+                    if messages.isEmpty {
+                        emptyState
+                    } else {
+                        ForEach(messages) { message in
+                            ChatMessageBubble(message: message)
+                        }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(minHeight: 220, maxHeight: 360)
+            .frame(minHeight: expandsMessages ? 280 : 220, maxHeight: expandsMessages ? .infinity : 360)
 
-            Toggle("Include further reading", isOn: $includeExternalReading)
-                .toggleStyle(SwitchToggleStyle(tint: AppColors.accent))
-                .font(Typography.caption)
+            Text("OpenAI receives your question, the overview, selected excerpts and the last two messages via Cloudflare.")
+                .font(Typography.caption).foregroundColor(AppColors.textSecondary)
+            if isSending { ProgressView().tint(AppColors.accent) }
 
             HStack(spacing: Spacing.sm) {
-                TextField("Ask about this session...", text: $input, axis: .vertical)
-                    .padding(Spacing.md)
-                    .background(AppColors.card, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .foregroundColor(AppColors.textPrimary)
+                TextField("Ask about this session…", text: $input, axis: .vertical)
+                    .consoleTextField().disabled(isSending)
                 Button(action: onSend) {
                     Image(systemName: "paperplane.fill")
-                        .foregroundColor(AppColors.background)
-                        .padding(Spacing.md)
-                        .background(AppColors.accent, in: Circle())
                 }
-                .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending)
+                .buttonStyle(ConsoleIconButtonStyle(size: 46))
+                .disabled(!isOnline || input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || isSending)
+                .opacity(input.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? 0.5 : 1)
             }
 
             if !isOnline {
-                Text("Offline: messages will send when back online.")
+                Text("Connect to the internet to ask a question.")
                     .font(Typography.caption)
                     .foregroundColor(AppColors.textSecondary)
-                if includeExternalReading {
-                    Text("Further reading is unavailable while offline.")
-                        .font(Typography.caption)
-                        .foregroundColor(AppColors.textSecondary)
-                }
             }
         }
+        .glassPanel()
+    }
+
+    private var emptyState: some View {
+        VStack(alignment: .leading, spacing: Spacing.md) {
+            Image(systemName: "message.badge.waveform")
+                .font(.system(size: 28, weight: .semibold))
+                .foregroundColor(AppColors.accent)
+                .frame(width: 52, height: 52)
+                .background(AppColors.accentMuted, in: Circle())
+            Text("Start with a question about the notes, a decision, or a follow-up.")
+                .font(Typography.body)
+                .foregroundColor(AppColors.textPrimary)
+                .lineSpacing(3)
+            Text("The chat uses this session's summary and transcript for context.")
+                .font(Typography.caption)
+                .foregroundColor(AppColors.textSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Spacing.lg)
-        .background(AppTheme.glassBackground())
+        .background(AppColors.cardSubtle, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 }
 
@@ -68,10 +82,14 @@ private struct ChatMessageBubble: View {
                 .padding(Spacing.md)
                 .background(
                     message.role == .user
-                        ? AppColors.accent.opacity(0.2)
-                        : AppColors.card
+                        ? AppColors.accentMuted
+                        : AppColors.cardSubtle
                 )
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(AppColors.border, lineWidth: 1)
+                )
 
             if let status = message.status, status != .sent {
                 Text(statusLabel(status))
@@ -96,7 +114,7 @@ private struct ChatMessageBubble: View {
                                 .foregroundColor(AppColors.textPrimary)
                         }
                         .padding(Spacing.sm)
-                        .background(AppColors.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(AppColors.cardSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                 }
             }
@@ -129,7 +147,7 @@ private struct ChatMessageBubble: View {
                             }
                         }
                         .padding(Spacing.sm)
-                        .background(AppColors.card.opacity(0.7), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .background(AppColors.cardSubtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                     }
                 }
             }

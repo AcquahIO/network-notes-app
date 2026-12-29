@@ -1,0 +1,14 @@
+{
+  "name": "network-notes-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dev": "wrangler dev",
+    "check": "wrangler deploy --dry-run"
+  },
+  "devDependencies": {
+    "miniflare": "^5.20261217.1",
+    "wrangler": "^4.50.0"
+  }
+}

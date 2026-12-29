@@ -1,3 +1,45 @@
+# Network Notes
+
+The iPhone and iPad app runs from `ios/ConferenceNoteAI.xcodeproj` on iOS 17 or later. The optional AI service lives in `worker/`. The older Express and PostgreSQL project in `backend/` is retained for reference. The current app has no dependency on it.
+
+## Using the device library
+
+Tap + to record, capture slides and stop to save. Open the session to play it back, share the original or generate notes. Recording and reviewing saved work require no account or internet. Study lists completed notes. Sharing uses the system share sheet and creates a copy.
+
+The library stores session JSON, M4A recordings and JPEG slides under Application Support/ConferenceNoteAI. Media references use filenames so the app container can move. The device's normal backup settings may apply. Removing the app can remove its library. The old authenticated cache and upload queue stay separate and are never automatically imported or submitted.
+
+## Processing and privacy
+
+- Generate notes sends 90-second audio sections through Cloudflare to OpenAI for transcription. The client saves each completed section before sending the next. Keep the app open during processing. Stop or retry from the session. An interrupted section might be billed again.
+- The summary request sends the transcript and any supplied speaker and focus details. Regeneration reuses the saved transcript. Slide photos and their recognised text stay local. Slide alignment and citations use section timestamps.
+- Chat sends the question, overview, up to six selected sections and the previous two messages. The app saves replies locally.
+- The Worker has no database, media bucket, request logging code or conversation store. Responses requests set `store: false`. Provider processing and retention policies still apply. See [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data).
+- AI requests are capped at 4 MB per audio section and 320 KB for a text request. Very long transcripts may exceed this limit. Cloudflare usage limits and OpenAI charges are separate.
+
+## Local verification
+
+Use Xcode and Node 24 or newer. Run these commands from the repository root.
+
+```sh
+npm ci --prefix worker
+npm test --prefix worker
+npm run check --prefix worker
+sh ios/Tests/check.sh
+```
+
+The last command runs library checks and a Swift integration test with synthetic audio. Miniflare intercepts all Worker outbound calls locally. No real API key is required.
+
+## Private test deployment
+
+Verify the intended Cloudflare account with `wrangler whoami` first. Use the project Worker configuration, a dedicated random ACCESS_TOKEN of at least 32 characters and OPENAI_API_KEY as Worker secrets. Never bundle these secrets in the app or commit them. The Worker declines AI requests until both secrets exist. Only the private access code goes into the app through Home settings and is held in the device Keychain. A shared test code is intended for a small private trial. Plan per-user access and spending controls before distributing publicly.
+
+Set the Xcode build setting `NETWORK_NOTES_WORKER_HOST` to the deployed hostname, such as `network-notes-ai.example.workers.dev`, with no scheme or path. Without this setting, AI stays disabled. Check GET /health, unauthorised POSTs and authenticated malformed requests without incurring model usage. Real processing requires a separate test with approved content.
+
+---
+
+<details>
+<summary>Historical Heroku version and setup</summary>
+
 # Conference Note AI
 
 Dark, animated SwiftUI iOS app paired with a Node.js + PostgreSQL backend (Heroku-ready) to record talks, capture slide photos, auto-align them to transcript timestamps, and surface AI-style summaries and study resources.
@@ -150,3 +192,5 @@ Integration tests (requires a test database and migrations applied):
 ```bash
 TEST_DATABASE_URL=postgres://... npm test
 ```
+
+</details>

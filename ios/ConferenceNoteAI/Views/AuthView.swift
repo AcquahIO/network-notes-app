@@ -5,62 +5,85 @@ struct AuthView: View {
     @State private var isRegistering = false
 
     var body: some View {
-        VStack(spacing: Spacing.xl) {
-            Spacer()
-            VStack(alignment: .leading, spacing: Spacing.md) {
-                Text("Conference Note AI")
-                    .font(Typography.titleXL)
-                    .foregroundColor(AppColors.textPrimary)
-                Text("Capture talks, slides, and AI summaries with one tap.")
-                    .font(Typography.body)
-                    .foregroundColor(AppColors.textSecondary)
+        ZStack {
+            AppTheme.backgroundGradient().ignoresSafeArea()
+            VStack(spacing: Spacing.xl) {
+                Spacer(minLength: 36)
+                brandHeader
+                authPanel
+                Spacer(minLength: 28)
             }
+            .padding(.horizontal, Spacing.xl)
+        }
+        .alert("Sign in", isPresented: Binding(
+            get: { authVM.errorMessage != nil },
+            set: { if !$0 { authVM.errorMessage = nil } }
+        )) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text(authVM.errorMessage ?? "")
+        }
+    }
+
+    private var brandHeader: some View {
+        VStack(spacing: Spacing.md) {
+            Text("Conference\nNote AI")
+                .font(Typography.display)
+                .multilineTextAlignment(.center)
+                .foregroundColor(AppColors.textPrimary)
+                .lineSpacing(-2)
+            Text("Sign in to sync your sessions across devices.")
+                .font(Typography.caption)
+                .foregroundColor(AppColors.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var authPanel: some View {
+        VStack(spacing: Spacing.md) {
             VStack(spacing: Spacing.md) {
-                TextField("Email", text: $authVM.email)
-                    .textContentType(.emailAddress)
-                    .keyboardType(.emailAddress)
-                    .padding()
-                    .background(AppColors.card)
-                    .cornerRadius(12)
-                SecureField("Password", text: $authVM.password)
-                    .textContentType(.password)
-                    .padding()
-                    .background(AppColors.card)
-                    .cornerRadius(12)
+                TextField(text: $authVM.email, prompt: Text("Email").foregroundColor(AppColors.textSecondary)) {
+                    Text("Email")
+                }
+                .textContentType(.emailAddress)
+                .textInputAutocapitalization(.never)
+                .keyboardType(.emailAddress)
+                .consoleTextField()
+
+                SecureField(text: $authVM.password, prompt: Text("Password").foregroundColor(AppColors.textSecondary)) {
+                    Text("Password")
+                }
+                .textContentType(.password)
+                .consoleTextField()
             }
-            .foregroundColor(AppColors.textPrimary)
 
             Button(action: { Task { await submit() } }) {
-                HStack {
-                    Spacer()
-                    Text(isRegistering ? "Create account" : "Sign in")
-                        .font(Typography.callout)
-                    Spacer()
-                }
-                .padding()
-                .background(AppColors.accent)
-                .foregroundColor(AppColors.background)
-                .cornerRadius(14)
-                .shadow(color: AppColors.shadow, radius: 12, x: 0, y: 8)
+                Text(isRegistering ? "Create account" : "Sign in")
             }
-            .buttonStyle(.plain)
-            .scaleEffect(1.0, anchor: .center)
-            .animation(.spring(response: 0.5, dampingFraction: 0.8), value: isRegistering)
+            .buttonStyle(ConsolePrimaryButtonStyle())
+
+            Button(action: { authVM.continueAsGuest() }) {
+                Text("Continue as guest")
+            }
+            .buttonStyle(ConsoleSecondaryButtonStyle())
+
+            HStack {
+                Rectangle().fill(AppColors.border).frame(height: 1)
+                Text("or")
+                    .font(Typography.micro)
+                    .foregroundColor(AppColors.textSecondary)
+                Rectangle().fill(AppColors.border).frame(height: 1)
+            }
+            .padding(.vertical, Spacing.xs)
 
             Button(action: { isRegistering.toggle() }) {
-                Text(isRegistering ? "Already have an account? Sign in" : "Need an account? Register")
+                Text(isRegistering ? "Already have an account? Sign in" : "New here? Create account")
                     .font(Typography.caption)
                     .foregroundColor(AppColors.textSecondary)
             }
-            Button(action: { authVM.continueAsGuest() }) {
-                Text("Continue as guest (demo data)")
-                    .font(Typography.caption)
-                    .foregroundColor(AppColors.accent)
-            }
-            Spacer()
+            .buttonStyle(.plain)
         }
-        .padding(.horizontal, Spacing.xl)
-        .background(AppTheme.backgroundGradient().ignoresSafeArea())
+        .glassPanel(cornerRadius: 24, padding: Spacing.lg)
     }
 
     private func submit() async {

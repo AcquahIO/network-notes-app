@@ -1,0 +1,9 @@
+{
+  "name": "network-notes-ai",
+  "main": "index.js",
+  "compatibility_date": "2025-11-01",
+  "preview_urls": false,
+  "ratelimits": [{ "name": "AI_LIMIT", "namespace_id": "8730642", "simple": { "limit": 60, "period": 60 } }],
+  "observability": { "enabled": false },
+  "vars": { "TEXT_MODEL": "gpt-5.4-mini", "TRANSCRIPTION_MODEL": "gpt-transcribe" }
+}

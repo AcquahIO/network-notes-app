@@ -4,33 +4,42 @@ struct SessionCardView: View {
     let session: Session
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            HStack {
-                Text(session.title)
-                    .font(Typography.titleM)
-                    .foregroundColor(AppColors.textPrimary)
-                Spacer()
-                StatusBadge(status: session.status)
+        HStack(spacing: Spacing.md) {
+            ZStack {
+                Circle()
+                    .fill(AppColors.accentMuted)
+                    .frame(width: 34, height: 34)
+                Image(systemName: "waveform")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(AppColors.accent)
             }
-            if let syncState = session.syncState {
-                Text(syncState.label)
-                    .font(Typography.caption)
-                    .foregroundColor(AppColors.textSecondary)
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                HStack(spacing: Spacing.sm) {
+                    Text(session.title)
+                        .font(Typography.callout)
+                        .foregroundColor(AppColors.textPrimary)
+                        .lineLimit(1)
+                    Spacer()
+                    StatusBadge(status: session.status)
+                }
+                if let syncState = session.syncState, syncState != .ready {
+                    Text(syncState.label)
+                        .font(Typography.micro)
+                        .foregroundColor(AppColors.textSecondary)
+                        .lineLimit(1)
+                }
+                HStack(spacing: Spacing.md) {
+                    Label(session.startedAt?.formatted(date: .abbreviated, time: .shortened) ?? "--", systemImage: "calendar")
+                    Label(session.displayDuration, systemImage: "clock")
+                }
+                .font(Typography.micro)
+                .foregroundColor(AppColors.textSecondary)
             }
-            HStack(spacing: Spacing.md) {
-                Label(session.startedAt?.formatted(date: .abbreviated, time: .shortened) ?? "--", systemImage: "calendar")
-                Label(session.displayDuration, systemImage: "clock")
-            }
-            .font(Typography.caption)
-            .foregroundColor(AppColors.textSecondary)
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(AppColors.textSecondary.opacity(0.8))
         }
-        .padding(Spacing.lg)
-        .background(AppTheme.glassBackground())
-        .overlay(
-            RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous)
-                .stroke(AppColors.border, lineWidth: 1)
-        )
-        .shadow(color: AppColors.shadow, radius: 14, x: 0, y: 10)
+        .glassPanel(cornerRadius: 18, padding: Spacing.md)
     }
 }
 
@@ -40,13 +49,14 @@ struct StatusBadge: View {
         let text: String
         let color: Color
         switch status {
-        case .recording: text = "Recording"; color = .orange
-        case .processing: text = "Processing"; color = .yellow
-        case .ready: text = "Ready"; color = .green
+        case .saved: text = "On device"; color = AppColors.accent
+        case .recording: text = "Recording"; color = AppColors.destructive
+        case .processing: text = "Processing"; color = AppColors.accent.opacity(0.62)
+        case .ready: text = "Ready"; color = AppColors.accent
         case .failed: text = "Failed"; color = AppColors.destructive
         }
         return Text(text)
-            .font(Typography.caption)
+            .font(Typography.micro)
             .foregroundColor(AppColors.background)
             .padding(.horizontal, Spacing.md)
             .padding(.vertical, Spacing.xs)

@@ -1,6 +1,6 @@
 import Foundation
 
-enum SessionStatus: String, Codable { case recording, processing, ready, failed }
+enum SessionStatus: String, Codable { case saved, recording, processing, ready, failed }
 
 enum SyncState: String, Codable {
     case recordedPendingUpload
@@ -66,6 +66,12 @@ struct AudioRecording: Codable {
     let id: String
     let fileUrl: String
     let durationSeconds: Int?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case fileUrl = "file_url"
+        case durationSeconds = "duration_seconds"
+    }
 }
 
 struct PhotoAsset: Identifiable, Codable {
@@ -74,6 +80,14 @@ struct PhotoAsset: Identifiable, Codable {
     let takenAtOffsetSeconds: Int
     let ocrText: String?
     var transcriptSegment: TranscriptSegment?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case fileUrl = "file_url"
+        case takenAtOffsetSeconds = "taken_at_offset_seconds"
+        case ocrText = "ocr_text"
+        case transcriptSegment = "transcript_segment"
+    }
 }
 
 struct TranscriptSegment: Identifiable, Codable {
@@ -81,6 +95,13 @@ struct TranscriptSegment: Identifiable, Codable {
     let startTimeSeconds: Int
     let endTimeSeconds: Int
     let text: String
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case startTimeSeconds = "start_time_seconds"
+        case endTimeSeconds = "end_time_seconds"
+        case text
+    }
 }
 
 struct Summary: Codable {
@@ -99,24 +120,82 @@ struct Summary: Codable {
         case highlightsJson = "highlights_json"
         case language
     }
+
+    enum AlternateCodingKeys: String, CodingKey {
+        case keyPoints = "key_points"
+        case actionItems = "action_items"
+        case highlights
+    }
+
+    // Preserve a memberwise-style initializer for callers constructing summaries in code (e.g., demo mode)
+    init(
+        shortSummary: String,
+        detailedSummary: String,
+        keyPointsJson: [String],
+        actionItemsJson: [String],
+        highlightsJson: [String]? = nil,
+        language: String? = nil
+    ) {
+        self.shortSummary = shortSummary
+        self.detailedSummary = detailedSummary
+        self.keyPointsJson = keyPointsJson
+        self.actionItemsJson = actionItemsJson
+        self.highlightsJson = highlightsJson
+        self.language = language
+    }
+
+    // Robust decoding: default missing values instead of failing the entire decode
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let alternate = try decoder.container(keyedBy: AlternateCodingKeys.self)
+        self.shortSummary = try container.decodeIfPresent(String.self, forKey: .shortSummary) ?? ""
+        self.detailedSummary = try container.decodeIfPresent(String.self, forKey: .detailedSummary) ?? ""
+        self.keyPointsJson = try container.decodeIfPresent([String].self, forKey: .keyPointsJson)
+            ?? alternate.decodeIfPresent([String].self, forKey: .keyPoints)
+            ?? []
+        self.actionItemsJson = try container.decodeIfPresent([String].self, forKey: .actionItemsJson)
+            ?? alternate.decodeIfPresent([String].self, forKey: .actionItems)
+            ?? []
+        self.highlightsJson = try container.decodeIfPresent([String].self, forKey: .highlightsJson)
+            ?? alternate.decodeIfPresent([String].self, forKey: .highlights)
+        self.language = try container.decodeIfPresent(String.self, forKey: .language)
+    }
 }
 
 struct ResourceLink: Identifiable, Codable {
     let id: String
     let title: String
     let url: String
-    let sourceName: String
-    let description: String
+    let sourceName: String?
+    let description: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case title
+        case url
+        case sourceName = "source_name"
+        case description
+    }
 }
 
 struct SessionDetail: Codable {
-    let session: Session
+    var session: Session
     let audio: AudioRecording?
-    let photos: [PhotoAsset]
-    let transcript: [TranscriptSegment]
-    let summary: Summary?
+    var photos: [PhotoAsset]
+    var transcript: [TranscriptSegment]
+    var summary: Summary?
     let resources: [ResourceLink]
-    let chatMessages: [ChatMessage]
+    var chatMessages: [ChatMessage]
+
+    enum CodingKeys: String, CodingKey {
+        case session
+        case audio
+        case photos
+        case transcript
+        case summary
+        case resources
+        case chatMessages = "chat_messages"
+    }
 }
 
 struct AuthResponse: Codable {
@@ -158,7 +237,9 @@ enum ChatMessageStatus: String, Codable {
 }
 
 struct Citation: Codable, Identifiable {
-    var id: String { chunkId ?? UUID().uuidString }
+    var id: String {
+        chunkId ?? "\(startTimeSeconds ?? -1)-\(endTimeSeconds ?? -1)-\(text.prefix(48))"
+    }
     let chunkId: String?
     let startTimeSeconds: Int?
     let endTimeSeconds: Int?
@@ -204,6 +285,12 @@ struct ShareLinkResponse: Codable {
     let shareToken: String
     let shareLink: String
     let scope: String
+
+    enum CodingKeys: String, CodingKey {
+        case shareToken = "share_token"
+        case shareLink = "share_link"
+        case scope
+    }
 }
 
 struct ShareRecord: Codable {
@@ -213,13 +300,22 @@ struct ShareRecord: Codable {
     let scope: String
     let createdAt: Date?
     let expiresAt: Date?
+
+    enum CodingKeys: String, CodingKey {
+        case id
+        case sessionId = "session_id"
+        case shareToken = "share_token"
+        case scope
+        case createdAt = "created_at"
+        case expiresAt = "expires_at"
+    }
 }
 
 struct SharePayload: Codable {
     let share: ShareRecord
     let session: Session
-    let summary: Summary?
-    let transcript: [TranscriptSegment]
+    var summary: Summary?
+    var transcript: [TranscriptSegment]
     let resources: [ResourceLink]
     let externalLinks: [ExternalLink]
 
@@ -230,5 +326,31 @@ struct SharePayload: Codable {
         case transcript
         case resources
         case externalLinks = "external_links"
+    }
+}
+
+extension SessionDetail {
+    // Rank on device. Never send the library, original photos, slide text or full chat history.
+    func relevantSections(for question: String) -> [TranscriptSegment] {
+        func words(_ text: String) -> Set<Substring> {
+            Set(text.lowercased().split { !$0.isLetter && !$0.isNumber }.filter { $0.count > 2 })
+        }
+        let terms = words(question)
+        let scored = transcript.filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .map { ($0, words($0.text).intersection(terms).count) }
+        let ranked = scored.sorted { a, b in
+            a.1 == b.1 ? a.0.startTimeSeconds < b.0.startTimeSeconds : a.1 > b.1
+        }
+        return ranked.prefix(6).map { $0.0 }.sorted { $0.startTimeSeconds < $1.startTimeSeconds }
+    }
+
+    mutating func appendSection(_ section: TranscriptSegment) {
+        transcript.append(section)
+        for index in photos.indices where photos[index].transcriptSegment == nil {
+            let offset = photos[index].takenAtOffsetSeconds
+            if offset >= section.startTimeSeconds && (offset < section.endTimeSeconds || section.endTimeSeconds == session.durationSeconds) {
+                photos[index].transcriptSegment = section
+            }
+        }
     }
 }

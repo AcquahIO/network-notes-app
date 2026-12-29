@@ -19,14 +19,7 @@ final class RecordingViewModel: ObservableObject {
 
     private let recorder = RecordingService()
     private let photoService = PhotoCaptureService()
-    private let api = APIClient.shared
-    private let store = LocalStore.shared
-    private let syncManager = SyncManager.shared
-    private let network = NetworkMonitor.shared
     private var cancellables = Set<AnyCancellable>()
-    private var currentSessionId: String?
-    private var recordingFileURL: URL?
-    private var recordingStartedAt: Date?
 
     init() {
         recorder.$elapsed
@@ -45,190 +38,92 @@ final class RecordingViewModel: ObservableObject {
             .store(in: &cancellables)
     }
 
+    private var pendingSave: SessionDetail?
+    private var photos: [PhotoAsset] = []
+    private var started: Date?
+    @Published private(set) var hasUnsavedRecording = false
+
     func startRecording() async {
+        guard !isProcessing, !hasUnsavedRecording, !recorder.isRecording else { return }
+        isProcessing = true
+        defer { isProcessing = false }
         showMicrophoneSettings = false
         do {
             try await recorder.requestMicrophonePermission()
-            let title = sessionTitle.isEmpty ? "Untitled Session" : sessionTitle
-            if network.isOnline {
-                let session = try await api.createSession(title: title)
-                currentSessionId = session.id
-            } else {
-                let localId = "local-\(UUID().uuidString)"
-                let session = Session(
-                    id: localId,
-                    title: title,
-                    status: .recording,
-                    startedAt: Date(),
-                    endedAt: nil,
-                    durationSeconds: nil,
-                    photoCount: 0,
-                    resourceCount: 0,
-                    summary: nil,
-                    transcriptLanguage: nil,
-                    summaryLanguage: nil,
-                    speakerMetadata: nil,
-                    topicContext: nil,
-                    sharedFromSessionId: nil,
-                    syncState: .recordedPendingUpload
-                )
-                let detail = SessionDetail(session: session, audio: nil, photos: [], transcript: [], summary: nil, resources: [], chatMessages: [])
-                await store.saveSessionDetail(detail, syncState: session.syncState)
-                await syncManager.enqueue(LocalStore.SyncJob(
-                    id: UUID().uuidString,
-                    type: .createSession,
-                    sessionId: localId,
-                    title: title,
-                    audioFilePath: nil,
-                    audioDuration: nil,
-                    photoFilePath: nil,
-                    takenAtSeconds: nil,
-                    chatMessage: nil,
-                    chatLanguage: nil,
-                    includeExternalReading: nil,
-                    attempts: 0,
-                    createdAt: Date()
-                ))
-                currentSessionId = localId
-            }
-            recordingFileURL = try recorder.startRecording()
-            recordingStartedAt = Date()
+            _ = try recorder.startRecording()
+            started = Date()
         } catch {
             showMicrophoneSettings = error is RecordingService.RecordingError
             errorMessage = error.localizedDescription
         }
     }
 
-    func stopRecording() async {
-        guard let sessionId = currentSessionId else { return }
-        let result = recorder.stopRecording()
-        recordingFileURL = result?.url
-        recordingStartedAt = nil
+    func stopRecording() async -> Bool {
+        guard !isProcessing else { return false }
         isProcessing = true
-        do {
-            if let result {
-                if network.isOnline {
-                    _ = try await api.uploadAudio(sessionId: sessionId, fileUrl: result.url.absoluteString, duration: result.duration)
-                } else {
-                    await syncManager.enqueue(LocalStore.SyncJob(
-                        id: UUID().uuidString,
-                        type: .uploadAudio,
-                        sessionId: sessionId,
-                        title: nil,
-                        audioFilePath: result.url.absoluteString,
-                        audioDuration: result.duration,
-                        photoFilePath: nil,
-                        takenAtSeconds: nil,
-                        chatMessage: nil,
-                        chatLanguage: nil,
-                        includeExternalReading: nil,
-                        attempts: 0,
-                        createdAt: Date()
-                    ))
-                    await store.updateSyncState(sessionId: sessionId, state: .recordedPendingUpload)
-                    if let detail = await store.loadSessionDetail(sessionId: sessionId) {
-                        var session = detail.session
-                        session.status = .processing
-                        session.endedAt = Date()
-                        session.durationSeconds = result.duration
-                        let updated = SessionDetail(
-                            session: session,
-                            audio: detail.audio,
-                            photos: detail.photos,
-                            transcript: detail.transcript,
-                            summary: detail.summary,
-                            resources: detail.resources,
-                            chatMessages: detail.chatMessages
-                        )
-                        await store.saveSessionDetail(updated, syncState: session.syncState)
-                    }
-                }
+        defer { isProcessing = false }
+        if pendingSave == nil {
+            guard let result = recorder.stopRecording() else {
+                errorMessage = "Could not finish the recording."
+                return false
             }
-            isProcessing = false
+            let title = sessionTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+            let session = Session(id: UUID().uuidString,
+                                  title: title.isEmpty ? "Recording " + Date().formatted() : title,
+                                  status: .saved, startedAt: started, endedAt: Date(),
+                                  durationSeconds: result.duration, photoCount: photos.count)
+            let audio = AudioRecording(id: UUID().uuidString, fileUrl: result.url.lastPathComponent,
+                                       durationSeconds: result.duration)
+            pendingSave = SessionDetail(session: session, audio: audio, photos: photos,
+                                        transcript: [], summary: nil, resources: [], chatMessages: [])
+            hasUnsavedRecording = true
+        }
+        guard let pendingSave else { return false }
+        do {
+            try await LocalStore.shared.save(pendingSave)
+            hasUnsavedRecording = false
+            return true
         } catch {
-            errorMessage = error.localizedDescription
-            isProcessing = false
+            errorMessage = "Could not save the session. Check available storage and retry."
+            return false
         }
     }
 
     func addCapturedPhoto(image: UIImage) async {
-        let photo = CapturedPhoto(image: image, timestamp: Date())
-        photoService.captured.insert(photo, at: 0)
-
-        guard isRecording, let sessionId = currentSessionId, let fileURL = photo.fileURL else { return }
-
-        let takenAtSeconds: Int = {
-            if let startedAt = recordingStartedAt {
-                return max(0, Int(Date().timeIntervalSince(startedAt)))
-            }
-            return Int(elapsed)
-        }()
-
-        do {
-            if network.isOnline {
-                _ = try await api.uploadPhoto(sessionId: sessionId, fileUrl: fileURL.absoluteString, takenAtSeconds: takenAtSeconds)
-            } else {
-                await syncManager.enqueue(LocalStore.SyncJob(
-                    id: UUID().uuidString,
-                    type: .uploadPhoto,
-                    sessionId: sessionId,
-                    title: nil,
-                    audioFilePath: nil,
-                    audioDuration: nil,
-                    photoFilePath: fileURL.absoluteString,
-                    takenAtSeconds: takenAtSeconds,
-                    chatMessage: nil,
-                    chatLanguage: nil,
-                    includeExternalReading: nil,
-                    attempts: 0,
-                    createdAt: Date()
-                ))
-            }
-            if let detail = await store.loadSessionDetail(sessionId: sessionId) {
-                var updatedPhotos = detail.photos
-                let localPhoto = PhotoAsset(
-                    id: UUID().uuidString,
-                    fileUrl: fileURL.absoluteString,
-                    takenAtOffsetSeconds: takenAtSeconds,
-                    ocrText: nil,
-                    transcriptSegment: nil
-                )
-                updatedPhotos.append(localPhoto)
-                var session = detail.session
-                session.photoCount = updatedPhotos.count
-                let updated = SessionDetail(
-                    session: session,
-                    audio: detail.audio,
-                    photos: updatedPhotos,
-                    transcript: detail.transcript,
-                    summary: detail.summary,
-                    resources: detail.resources,
-                    chatMessages: detail.chatMessages
-                )
-                await store.saveSessionDetail(updated, syncState: detail.session.syncState)
-            }
-        } catch {
-            errorMessage = error.localizedDescription
+        guard recorder.isRecording, !isProcessing else { return }
+        isProcessing = true
+        defer { isProcessing = false }
+        let seconds = Int(recorder.elapsed)
+        let photo = CapturedPhoto(image: image, timestamp: Date(), ocrText: await photoService.recognizeText(in: image))
+        guard let url = photo.fileURL else {
+            errorMessage = "Could not save this photo. Check available storage."
+            return
         }
+        photos.append(PhotoAsset(id: photo.id.uuidString, fileUrl: url.lastPathComponent,
+                                 takenAtOffsetSeconds: seconds, ocrText: photo.ocrText))
+        photoService.captured.insert(photo, at: 0)
     }
 
     func addPhotoPlaceholder() async {
 #if targetEnvironment(simulator)
-        // Simulator fallback: inject a placeholder photo so UI/upload flows can be tested.
-        // Create a simple 1x1 PNG image data as a stand-in.
-        let pngBase64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII="
+        let renderer = UIGraphicsImageRenderer(size: CGSize(width: 320, height: 180))
+        let image = renderer.image { context in
+            UIColor(red: 0.95, green: 0.90, blue: 0.84, alpha: 1).setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 320, height: 180))
 
-        let image: UIImage = {
-            if let data = Data(base64Encoded: pngBase64), let img = UIImage(data: data) {
-                return img
-            }
-            // Fallback to a 1x1 solid color image if decoding fails
-            let renderer = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1))
-            return renderer.image { ctx in
-                UIColor.lightGray.setFill()
-                ctx.fill(CGRect(x: 0, y: 0, width: 1, height: 1))
-            }
-        }()
+            let titleAttributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.boldSystemFont(ofSize: 30),
+                .foregroundColor: UIColor(red: 0.27, green: 0.16, blue: 0.16, alpha: 1)
+            ]
+            let bodyAttributes: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 20, weight: .semibold),
+                .foregroundColor: UIColor(red: 0.27, green: 0.16, blue: 0.16, alpha: 1)
+            ]
+            "AI NOTES".draw(at: CGPoint(x: 24, y: 24), withAttributes: titleAttributes)
+            "FOLLOW UP".draw(at: CGPoint(x: 28, y: 78), withAttributes: bodyAttributes)
+            "RESOURCES".draw(at: CGPoint(x: 28, y: 112), withAttributes: bodyAttributes)
+            "DECISIONS".draw(at: CGPoint(x: 28, y: 146), withAttributes: bodyAttributes)
+        }
 
         await addCapturedPhoto(image: image)
 #else

@@ -3,7 +3,8 @@ import { generateChatResponseFromChunks } from './aiMock.js';
 
 export const buildSystemPrompt = ({ language, transcriptLanguage }) => {
   return [
-    'You are the session itself. Answer only using the provided transcript chunks.',
+    'You are the event memory for this session. Answer as if the user is asking the event what happened.',
+    'Use only the provided session context chunks, including transcript and captured slide/photo text.',
     'If the answer is not covered, say so explicitly and ask a follow-up question.',
     'Be concise by default; expand only if asked.',
     language ? `Respond in language: ${language}.` : null,
@@ -36,7 +37,7 @@ export const buildUserPrompt = ({ question, title, topicContext, speakerMetadata
   return [
     contextLines.length ? contextLines.join('\n') : null,
     historyLines ? `Chat history:\n${historyLines}` : null,
-    `Transcript chunks:\n${chunkLines}`,
+    `Session context chunks:\n${chunkLines}`,
     `Question:\n${question}`
   ]
     .filter(Boolean)
@@ -74,35 +75,40 @@ export const generateChatResponse = async ({
     return generateChatResponseFromChunks({ question, chunks, language });
   }
 
-  const messages = [
-    {
-      role: 'system',
-      content: buildSystemPrompt({ language, transcriptLanguage })
-    },
-    {
-      role: 'user',
-      content: buildUserPrompt({ question, title, topicContext, speakerMetadata, chunks, chatHistory })
-    }
-  ];
-
-  const parsed = await generateChatCompletion({ messages });
-  const answer = String(parsed?.answer ?? '').trim();
-  let citations = normalizeCitations({ citations: parsed?.citations, chunks });
-  if (!citations.length && chunks.length) {
-    const top = chunks[0];
-    citations = [
+  try {
+    const messages = [
       {
-        chunk_id: top.id,
-        start_time_seconds: top.start_time_seconds,
-        end_time_seconds: top.end_time_seconds,
-        text: String(top.text).slice(0, 320)
+        role: 'system',
+        content: buildSystemPrompt({ language, transcriptLanguage })
+      },
+      {
+        role: 'user',
+        content: buildUserPrompt({ question, title, topicContext, speakerMetadata, chunks, chatHistory })
       }
     ];
-  }
 
-  return {
-    answer: answer || 'This was not clearly covered in the session. What specific part should I focus on?',
-    citations,
-    language
-  };
+    const parsed = await generateChatCompletion({ messages });
+    const answer = String(parsed?.answer ?? '').trim();
+    let citations = normalizeCitations({ citations: parsed?.citations, chunks });
+    if (!citations.length && chunks.length) {
+      const top = chunks[0];
+      citations = [
+        {
+          chunk_id: top.id,
+          start_time_seconds: top.start_time_seconds,
+          end_time_seconds: top.end_time_seconds,
+          text: String(top.text).slice(0, 320)
+        }
+      ];
+    }
+
+    return {
+      answer: answer || 'This was not clearly covered in the session. What specific part should I focus on?',
+      citations,
+      language
+    };
+  } catch (err) {
+    console.error('OpenAI chat failed, falling back to mock response', err);
+    return generateChatResponseFromChunks({ question, chunks, language });
+  }
 };

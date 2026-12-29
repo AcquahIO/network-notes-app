@@ -77,16 +77,20 @@ export const generateChatResponseFromChunks = async ({ question, chunks, languag
     };
   }
 
+  const supportingText = chunks
+    .slice(0, 3)
+    .map((chunk) => chunk.text)
+    .join(' ')
+    .slice(0, 360);
+
   return {
-    answer: `From what was discussed, the session highlights: ${topChunk.text.slice(0, 160)}...`,
-    citations: [
-      {
-        chunk_id: topChunk.id,
-        start_time_seconds: topChunk.start_time_seconds,
-        end_time_seconds: topChunk.end_time_seconds,
-        text: topChunk.text
-      }
-    ],
+    answer: `From the event context I have, this came up around: ${supportingText}${supportingText.length >= 360 ? '...' : ''}`,
+    citations: chunks.slice(0, 3).map((chunk) => ({
+      chunk_id: chunk.id,
+      start_time_seconds: chunk.start_time_seconds,
+      end_time_seconds: chunk.end_time_seconds,
+      text: chunk.text
+    })),
     language
   };
 };

@@ -37,11 +37,16 @@ export const getEmbeddings = async (texts) => {
     return { embeddings: texts.map(mockEmbedding), model: 'mock-bow-128' };
   }
 
-  const embeddings = await generateEmbeddings(texts);
-  if (!embeddings.length) {
+  try {
+    const embeddings = await generateEmbeddings(texts);
+    if (!embeddings.length) {
+      return { embeddings: texts.map(mockEmbedding), model: 'mock-bow-128' };
+    }
+    return { embeddings, model: process.env.OPENAI_EMBED_MODEL || 'text-embedding-3-small' };
+  } catch (err) {
+    console.error('OpenAI embeddings failed, falling back to mock embeddings', err);
     return { embeddings: texts.map(mockEmbedding), model: 'mock-bow-128' };
   }
-  return { embeddings, model: process.env.OPENAI_EMBED_MODEL || 'text-embedding-3-small' };
 };
 
 export const getEmbedding = async (text) => {

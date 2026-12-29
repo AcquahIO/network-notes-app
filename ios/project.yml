@@ -14,6 +14,8 @@ targets:
     resources:
       - path: ConferenceNoteAI/Resources
     settings:
+      EXCLUDED_SOURCE_FILE_NAMES: "AuthView.swift AuthViewModel.swift ImportSessionView.swift SyncManager.swift"
+      DEVELOPMENT_TEAM: 3NHA92BP2X
       PRODUCT_BUNDLE_IDENTIFIER: com.example.conferencenoteai
       INFOPLIST_FILE: ConferenceNoteAI/Resources/Info.plist
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

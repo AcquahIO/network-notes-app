@@ -4,6 +4,11 @@ import { indexSessionTranscript } from './rag.js';
 
 const DEFAULT_SCHEME = 'conferencenoteai://share';
 
+const toJsonbParam = (value) => {
+  if (value == null) return null;
+  return typeof value === 'string' ? value : JSON.stringify(value);
+};
+
 const buildShareLink = (token) => {
   const base = process.env.APP_DEEP_LINK_BASE || DEFAULT_SCHEME;
   if (base.includes('?')) return `${base}&token=${token}`;
@@ -126,9 +131,9 @@ export const importSharedSession = async ({ token, userId }) => {
         newSessionId,
         summary.short_summary,
         summary.detailed_summary,
-        summary.key_points_json,
-        summary.action_items_json,
-        summary.highlights_json,
+        toJsonbParam(summary.key_points_json),
+        toJsonbParam(summary.action_items_json),
+        toJsonbParam(summary.highlights_json),
         summary.language
       ]
     );

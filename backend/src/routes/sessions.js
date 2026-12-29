@@ -25,7 +25,35 @@ router.use(authenticate);
 router.get('/', async (req, res) => {
   try {
     const result = await query(
-      'SELECT id, title, status, started_at, ended_at, duration_seconds FROM sessions WHERE user_id = $1 ORDER BY started_at DESC',
+      `SELECT
+         s.id,
+         s.title,
+         s.status,
+         s.started_at,
+         s.ended_at,
+         s.duration_seconds,
+         s.transcript_language,
+         s.summary_language,
+         s.speaker_metadata_json,
+         s.topic_context,
+         s.shared_from_session_id,
+         COALESCE(photo_counts.photo_count, 0)::int AS photo_count,
+         COALESCE(resource_counts.resource_count, 0)::int AS resource_count,
+         summaries.short_summary AS summary
+       FROM sessions s
+       LEFT JOIN summaries ON summaries.session_id = s.id
+       LEFT JOIN (
+         SELECT session_id, COUNT(*) AS photo_count
+         FROM photos
+         GROUP BY session_id
+       ) photo_counts ON photo_counts.session_id = s.id
+       LEFT JOIN (
+         SELECT session_id, COUNT(*) AS resource_count
+         FROM resources
+         GROUP BY session_id
+       ) resource_counts ON resource_counts.session_id = s.id
+       WHERE s.user_id = $1
+       ORDER BY s.started_at DESC`,
       [req.user.id]
     );
     res.json(result.rows);
@@ -131,17 +159,21 @@ router.post('/:sessionId/audio', async (req, res) => {
 
 router.post('/:sessionId/photos', async (req, res) => {
   const { sessionId } = req.params;
-  const { fileUrl, takenAtSeconds, ocrText } = req.body;
-  if (!fileUrl) return res.status(400).json({ message: 'fileUrl required' });
+  const { fileUrl, photoBase64, fileName, mimeType, takenAtSeconds, ocrText } = req.body;
+  if (!fileUrl && !photoBase64) return res.status(400).json({ message: 'fileUrl or photoBase64 required' });
 
   try {
     const sessionCheck = await query('SELECT id FROM sessions WHERE id = $1 AND user_id = $2', [sessionId, req.user.id]);
     if (!sessionCheck.rows.length) return res.status(404).json({ message: 'Session not found' });
 
+    const storedFileUrl = photoBase64
+      ? await saveUploadedPhoto({ sessionId, photoBase64, fileName, mimeType })
+      : fileUrl;
+
     const result = await query(
       `INSERT INTO photos (session_id, file_url, taken_at_offset_seconds, ocr_text) 
        VALUES ($1, $2, $3, $4) RETURNING *`,
-      [sessionId, fileUrl, takenAtSeconds || 0, ocrText || null]
+      [sessionId, storedFileUrl, takenAtSeconds || 0, ocrText || null]
     );
 
     res.status(201).json(result.rows[0]);
@@ -181,14 +213,24 @@ router.post('/:sessionId/resummarize', async (req, res) => {
     const transcriptText = transcriptResult.rows.map((row) => row.text).join(' ');
     let summary;
     if (openaiEnabled()) {
-      const outputs = await generateStudyOutputsFromTranscript({
-        transcriptText,
-        title: session.title,
-        speakerMetadata: speaker_metadata ?? null,
-        topicContext: topic_context ?? null,
-        language: language ?? null
-      });
-      summary = outputs.summary;
+      try {
+        const outputs = await generateStudyOutputsFromTranscript({
+          transcriptText,
+          title: session.title,
+          speakerMetadata: speaker_metadata ?? null,
+          topicContext: topic_context ?? null,
+          language: language ?? null
+        });
+        summary = outputs.summary;
+      } catch (err) {
+        console.error('OpenAI resummarization failed, falling back to mock summary', err);
+        summary = await generateSummaryFromTranscript({
+          transcriptText,
+          speakerMetadata: speaker_metadata ?? null,
+          topicContext: topic_context ?? null,
+          language: language ?? 'en'
+        });
+      }
     } else {
       summary = await generateSummaryFromTranscript({
         transcriptText,
@@ -222,7 +264,7 @@ router.post('/:sessionId/resummarize', async (req, res) => {
       ]
     );
 
-    res.json({ summary });
+    res.json({ summary: shapeSummaryForClient(summary) });
   } catch (err) {
     console.error(err);
     res.status(500).json({ message: 'Failed to regenerate summary' });
@@ -295,6 +337,17 @@ router.post('/:sessionId/chat', async (req, res) => {
           topicContext: session.topic_context
         })
       : [];
+    if (wantsExternal && !externalLinks.length) {
+      const resourceResult = await query(
+        'SELECT title, url, source_name, description FROM resources WHERE session_id = $1 ORDER BY created_at DESC LIMIT 5',
+        [sessionId]
+      );
+      externalLinks = resourceResult.rows.map((resource) => ({
+        title: resource.title,
+        url: resource.url,
+        note: resource.description || (resource.source_name ? `Session resource from ${resource.source_name}.` : 'Session resource.')
+      }));
+    }
     if (lowConfidence && externalLinks.length) {
       externalLinks = externalLinks.map((link) => ({
         ...link,
@@ -531,6 +584,32 @@ const kickoffProcessing = async (sessionId) => {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const UPLOADS_ROOT = path.join(__dirname, '../../uploads');
 const AUDIO_UPLOADS_DIR = path.join(UPLOADS_ROOT, 'audio');
+const PHOTO_UPLOADS_DIR = path.join(UPLOADS_ROOT, 'photos');
+
+const shapeSummaryForClient = (summary) => ({
+  short_summary: summary.short_summary,
+  detailed_summary: summary.detailed_summary,
+  key_points_json: summary.key_points_json ?? summary.key_points ?? [],
+  action_items_json: summary.action_items_json ?? summary.action_items ?? [],
+  highlights_json: summary.highlights_json ?? summary.highlights ?? [],
+  language: summary.language ?? null
+});
+
+const loadPhotoContext = async (sessionId) => {
+  const result = await query(
+    `SELECT taken_at_offset_seconds, ocr_text
+     FROM photos
+     WHERE session_id = $1
+       AND ocr_text IS NOT NULL
+       AND BTRIM(ocr_text) <> ''
+     ORDER BY taken_at_offset_seconds ASC`,
+    [sessionId]
+  );
+
+  return result.rows
+    .map((row) => `Slide/photo at ${row.taken_at_offset_seconds ?? 0}s:\n${row.ocr_text}`)
+    .join('\n\n');
+};
 
 const stripDataUrlPrefix = (base64) => {
   if (typeof base64 !== 'string') return '';
@@ -547,6 +626,15 @@ const safeAudioExtension = ({ fileName, mimeType }) => {
   if (mimeType === 'audio/mpeg') return '.mp3';
   if (mimeType === 'audio/mp4' || mimeType === 'audio/x-m4a') return '.m4a';
   return '.m4a';
+};
+
+const safePhotoExtension = ({ fileName, mimeType }) => {
+  const ext = typeof fileName === 'string' ? path.extname(fileName).toLowerCase() : '';
+  if (ext === '.jpg' || ext === '.jpeg' || ext === '.png' || ext === '.heic' || ext === '.webp') return ext;
+  if (mimeType === 'image/png') return '.png';
+  if (mimeType === 'image/webp') return '.webp';
+  if (mimeType === 'image/heic' || mimeType === 'image/heif') return '.heic';
+  return '.jpg';
 };
 
 const saveUploadedAudio = async ({ sessionId, audioBase64, fileName, mimeType }) => {
@@ -566,6 +654,23 @@ const saveUploadedAudio = async ({ sessionId, audioBase64, fileName, mimeType })
   return `/uploads/audio/${outName}`;
 };
 
+const saveUploadedPhoto = async ({ sessionId, photoBase64, fileName, mimeType }) => {
+  const base64 = stripDataUrlPrefix(photoBase64);
+  if (!base64) throw new Error('photoBase64 was empty');
+
+  const buffer = Buffer.from(base64, 'base64');
+  if (!buffer.length) throw new Error('Decoded photo was empty');
+
+  await fs.mkdir(PHOTO_UPLOADS_DIR, { recursive: true });
+  const ext = safePhotoExtension({ fileName, mimeType });
+  const key = crypto.randomUUID();
+  const outName = `session_${sessionId}_${key}${ext}`;
+  const outPath = path.join(PHOTO_UPLOADS_DIR, outName);
+  await fs.writeFile(outPath, buffer);
+
+  return `/uploads/photos/${outName}`;
+};
+
 const resolveAudioFilePath = (audioFileUrl) => {
   if (typeof audioFileUrl !== 'string') return null;
   if (audioFileUrl.startsWith('/uploads/')) {
@@ -575,51 +680,98 @@ const resolveAudioFilePath = (audioFileUrl) => {
   return null;
 };
 
+const buildFallbackStudyOutputs = async ({
+  sessionId,
+  transcriptSegments = [],
+  transcriptText = '',
+  transcriptLanguage = 'en'
+}) => {
+  const effectiveSegments = transcriptSegments.length
+    ? transcriptSegments
+    : await generateTranscriptSegments(sessionId);
+  const audioText = transcriptText.trim().length
+    ? transcriptText
+    : effectiveSegments.map((segment) => segment.text).join(' ');
+  const photoContext = await loadPhotoContext(sessionId);
+  const effectiveText = [audioText, photoContext ? `Captured slide/photo text:\n${photoContext}` : null]
+    .filter(Boolean)
+    .join('\n\n');
+  const summary = await generateSummaryFromTranscript({
+    transcriptText: effectiveText,
+    language: transcriptLanguage || 'en'
+  });
+  const resources = await generateResourcesFromTranscript(effectiveText);
+
+  return {
+    transcriptText: effectiveText,
+    transcriptSegments: effectiveSegments,
+    summary,
+    resources,
+    transcriptLanguage: transcriptLanguage || 'en'
+  };
+};
+
 const generateOutputsFromAudio = async ({ sessionId, audioFileUrl, durationSeconds, title }) => {
   const filePath = resolveAudioFilePath(audioFileUrl);
 
   if (!openaiEnabled() || !filePath) {
-    const transcriptSegments = await generateTranscriptSegments(sessionId);
-    const transcriptText = transcriptSegments.map((s) => s.text).join(' ');
-    const summary = await generateSummaryFromTranscript({ transcriptText, language: 'en' });
-    const resources = await generateResourcesFromTranscript(transcriptText);
-    return {
-      transcriptText,
-      transcriptSegments,
-      summary,
-      resources,
-      transcriptLanguage: 'en'
-    };
+    return buildFallbackStudyOutputs({ sessionId });
   }
 
-  const transcription = await transcribeAudioFile({
-    filePath,
-    fileName: path.basename(filePath),
-    mimeType: 'audio/mp4'
-  });
+  try {
+    const transcription = await transcribeAudioFile({
+      filePath,
+      fileName: path.basename(filePath),
+      mimeType: 'audio/mp4'
+    });
 
-  const transcriptText = transcription.text || transcription.segments.map((s) => s.text).join(' ');
-  const transcriptSegments = (transcription.segments.length ? transcription.segments : [{ start: 0, end: Number(durationSeconds || 0), text: transcriptText }])
-    .map((seg, idx) => ({
-      session_id: sessionId,
-      start_time_seconds: Math.max(0, Math.floor(seg.start || idx * 15)),
-      end_time_seconds: Math.max(0, Math.ceil(seg.end || (idx * 15 + 15))),
-      text: seg.text
-    }))
-    .filter((s) => s.text && s.end_time_seconds >= s.start_time_seconds);
+    const transcriptText = transcription.text || transcription.segments.map((s) => s.text).join(' ');
+    const photoContext = await loadPhotoContext(sessionId);
+    const studyText = [
+      transcriptText,
+      photoContext ? `Captured slide/photo text:\n${photoContext}` : null
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+    const transcriptSegments = (
+      transcription.segments.length
+        ? transcription.segments
+        : [{ start: 0, end: Number(durationSeconds || 0), text: transcriptText }]
+    )
+      .map((seg, idx) => ({
+        session_id: sessionId,
+        start_time_seconds: Math.max(0, Math.floor(seg.start || idx * 15)),
+        end_time_seconds: Math.max(0, Math.ceil(seg.end || (idx * 15 + 15))),
+        text: seg.text
+      }))
+      .filter((s) => s.text && s.end_time_seconds >= s.start_time_seconds);
 
-  const outputs = await generateStudyOutputsFromTranscript({
-    transcriptText,
-    title,
-    language: transcription.language || null
-  });
-  return {
-    transcriptText,
-    transcriptSegments,
-    summary: outputs.summary,
-    resources: outputs.resources,
-    transcriptLanguage: transcription.language || null
-  };
+    try {
+      const outputs = await generateStudyOutputsFromTranscript({
+        transcriptText: studyText,
+        title,
+        language: transcription.language || null
+      });
+      return {
+        transcriptText,
+        transcriptSegments,
+        summary: outputs.summary,
+        resources: outputs.resources,
+        transcriptLanguage: transcription.language || null
+      };
+    } catch (err) {
+      console.error('OpenAI summary generation failed, falling back to mock study outputs', err);
+      return buildFallbackStudyOutputs({
+        sessionId,
+        transcriptSegments,
+        transcriptText,
+        transcriptLanguage: transcription.language || 'en'
+      });
+    }
+  } catch (err) {
+    console.error('OpenAI transcription failed, falling back to mock study outputs', err);
+    return buildFallbackStudyOutputs({ sessionId });
+  }
 };
 
 export default router;

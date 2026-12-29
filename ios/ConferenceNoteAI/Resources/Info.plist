@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>WORKER_HOST</key>
+    <string>$(NETWORK_NOTES_WORKER_HOST)</string>
     <key>CFBundleName</key>
     <string>Conference Note AI</string>
     <key>CFBundleExecutable</key>
@@ -9,22 +11,11 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleIdentifier</key>
-    <string>com.example.conferencenoteai</string>
+    <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleShortVersionString</key>
     <string>0.1.0</string>
     <key>CFBundleVersion</key>
     <string>1</string>
-    <key>API_BASE_URL</key>
-    <string>https://network-notes-app-backend-99c3b835cf7b.herokuapp.com</string>
-    <key>CFBundleURLTypes</key>
-    <array>
-        <dict>
-            <key>CFBundleURLSchemes</key>
-            <array>
-                <string>conferencenoteai</string>
-            </array>
-        </dict>
-    </array>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>
@@ -50,12 +41,5 @@
     <string>We capture slide photos during a session.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
     <string>We save slide photos to your library when requested.</string>
-    <key>NSLocalNetworkUsageDescription</key>
-    <string>Allow access to your local network so the app can connect to the backend during testing.</string>
-    <key>NSAppTransportSecurity</key>
-    <dict>
-        <key>NSAllowsArbitraryLoads</key>
-        <true/>
-    </dict>
 </dict>
 </plist>

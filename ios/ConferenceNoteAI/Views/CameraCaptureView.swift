@@ -92,9 +92,6 @@ final class CameraController: NSObject, ObservableObject {
             self.captureCompletion = completion
 
             let settings = AVCapturePhotoSettings()
-            if self.output.availablePhotoCodecTypes.contains(.hevc) {
-                settings.isHighResolutionPhotoEnabled = true
-            }
             settings.flashMode = .off
             self.output.capturePhoto(with: settings, delegate: self)
         }
@@ -115,7 +112,6 @@ final class CameraController: NSObject, ObservableObject {
 
         guard session.canAddOutput(output) else { throw CameraError.cameraUnavailable }
         session.addOutput(output)
-        output.isHighResolutionCaptureEnabled = true
 
         session.commitConfiguration()
     }

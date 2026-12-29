@@ -11,18 +11,12 @@ struct PhotoAssetImageView: View {
 
     var body: some View {
         Group {
-            if let url = URL(string: fileUrl), url.isFileURL {
+            if let url = LocalStore.mediaURL(fileUrl, folder: "Photos") {
                 if let localImage {
                     imageView(Image(uiImage: localImage))
                 } else {
                     placeholder
                         .task { await loadLocal(from: url) }
-                }
-            } else if let url = URL(string: fileUrl) {
-                AsyncImage(url: url) { image in
-                    imageView(image)
-                } placeholder: {
-                    placeholder
                 }
             } else {
                 placeholder
