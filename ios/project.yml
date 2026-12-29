@@ -1,6 +1,6 @@
 name: ConferenceNoteAI
 options:
-  bundleIdPrefix: com.acquah
+  bundleIdPrefix: io.acquah
 settings:
   SWIFT_VERSION: "5.0"
   IPHONEOS_DEPLOYMENT_TARGET: 17.0
@@ -18,8 +18,8 @@ targets:
       CODE_SIGN_STYLE: Automatic
       CURRENT_PROJECT_VERSION: 1
       MARKETING_VERSION: "0.1.0"
-      DEVELOPMENT_TEAM: 3NHA92BP2X
-      PRODUCT_BUNDLE_IDENTIFIER: com.acquah.networknotes
+      DEVELOPMENT_TEAM: W6F9NMB996
+      PRODUCT_BUNDLE_IDENTIFIER: io.acquah.networknotes
       INFOPLIST_FILE: ConferenceNoteAI/Resources/Info.plist
       ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 schemes:

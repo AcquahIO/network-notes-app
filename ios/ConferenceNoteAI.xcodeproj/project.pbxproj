@@ -386,14 +386,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				MARKETING_VERSION = 0.1.0;
 				EXCLUDED_SOURCE_FILE_NAMES = "AuthView.swift AuthViewModel.swift ImportSessionView.swift SyncManager.swift";
-				DEVELOPMENT_TEAM = 3NHA92BP2X;
+				DEVELOPMENT_TEAM = W6F9NMB996;
 				INFOPLIST_FILE = ConferenceNoteAI/Resources/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.acquah.networknotes;
+				PRODUCT_BUNDLE_IDENTIFIER = io.acquah.networknotes;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -407,14 +407,14 @@
 				CURRENT_PROJECT_VERSION = 1;
 				MARKETING_VERSION = 0.1.0;
 				EXCLUDED_SOURCE_FILE_NAMES = "AuthView.swift AuthViewModel.swift ImportSessionView.swift SyncManager.swift";
-				DEVELOPMENT_TEAM = 3NHA92BP2X;
+				DEVELOPMENT_TEAM = W6F9NMB996;
 				INFOPLIST_FILE = ConferenceNoteAI/Resources/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.acquah.networknotes;
+				PRODUCT_BUNDLE_IDENTIFIER = io.acquah.networknotes;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};

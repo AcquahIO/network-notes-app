@@ -1,12 +1,12 @@
 # Network Notes · one private iOS build
 
-## Verify before publishing the branch
+## Registered Apple product
 
-- Confirm developer team `3NHA92BP2X`, the explicit identifier and the matching App Store Connect numeric app ID. Search both Apple portals by name, identifier and the legacy `com.example.conferencenoteai` first. If there is an existing app, reconcile its identity and build history before proceeding. A changed identifier starts a separate local library and Keychain.
-- The proposed identifier is `com.acquah.networknotes`. Only if the record is new and the identifier is available, register it and create the iOS app on that team. Proposed name **Network Notes**, primary language English (US), SKU `NN-IOS-001` if available. Restrict app access to the intended people. Verify Charles has internal tester access and no other group will automatically receive the build.
+- Use the existing [Network Notes record](https://appstoreconnect.apple.com/apps/6853444134) (Apple ID `6853444134`, SKU `NN-IOS-001`, English UK). The company team is `W6F9NMB996` and the explicit bundle ID is `io.acquah.networknotes`. Do not register another app.
+- Verify Charles has internal tester access and no other group will automatically receive this build. A changed identifier starts a separate local library and Keychain.
 - No extra capabilities are needed for foreground audio, camera, on-device OCR, app-local storage or the default Keychain. Only microphone and camera prompts are used. PhotosPicker handles selected images. There is no direct Photos library read or write. No third-party iOS dependencies or required-reason API uses were identified in source. Check archive diagnostics and the privacy report. Answer Apple's export compliance questions for the actual binary. No exemption is predeclared.
 - Version `0.1.0`, local build `1`. Confirm the next Xcode Cloud build number is unused and above any previous uploads for this version. Record the processed build number.
-- Obtain confirmation of the exact Apple record, approved branch and commit before pushing. Recheck branch HEAD before starting Cloud.
+- Before starting Cloud, verify that the head of `prep/private-testflight` matches the approved commit. Leave the public 1.0 draft unchanged.
 
 ## Xcode Cloud
 
