@@ -5,7 +5,9 @@
     <key>WORKER_HOST</key>
     <string>$(NETWORK_NOTES_WORKER_HOST)</string>
     <key>CFBundleName</key>
-    <string>Conference Note AI</string>
+    <string>$(PRODUCT_NAME)</string>
+    <key>CFBundleDisplayName</key>
+    <string>Network Notes</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundlePackageType</key>
@@ -13,33 +15,26 @@
     <key>CFBundleIdentifier</key>
     <string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>$(MARKETING_VERSION)</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>$(CURRENT_PROJECT_VERSION)</string>
     <key>UIApplicationSceneManifest</key>
     <dict>
         <key>UIApplicationSupportsMultipleScenes</key>
         <false/>
-        <key>UISceneConfigurations</key>
-        <dict>
-            <key>UIWindowSceneSessionRoleApplication</key>
-            <array>
-                <dict>
-                    <key>UISceneConfigurationName</key>
-                    <string>Default Configuration</string>
-                    <key>UISceneDelegateClassName</key>
-                    <string></string>
-                </dict>
-            </array>
-        </dict>
     </dict>
+    <key>UISupportedInterfaceOrientations~ipad</key>
+    <array>
+        <string>UIInterfaceOrientationPortrait</string>
+        <string>UIInterfaceOrientationPortraitUpsideDown</string>
+        <string>UIInterfaceOrientationLandscapeLeft</string>
+        <string>UIInterfaceOrientationLandscapeRight</string>
+    </array>
     <key>UILaunchScreen</key>
     <dict/>
     <key>NSMicrophoneUsageDescription</key>
-    <string>We record talks so you can get AI summaries and transcripts.</string>
+    <string>Record audio for sessions you save on this device.</string>
     <key>NSCameraUsageDescription</key>
     <string>We capture slide photos during a session.</string>
-    <key>NSPhotoLibraryAddUsageDescription</key>
-    <string>We save slide photos to your library when requested.</string>
 </dict>
 </plist>

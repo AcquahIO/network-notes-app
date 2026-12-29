@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		816FBCE1141911FAFD15C628 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 0830A523D17A87DC3EEE23A4 /* Assets.xcassets */; };
 		02CAFDF2B7796F45500AEA85 /* SessionListViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 036C37B0BA4C332BDD6F6D60 /* SessionListViewModel.swift */; };
 		1086D454C7A4FE60F5573358 /* RecordingSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 197AE34016BB0E1983FE3ABD /* RecordingSheet.swift */; };
 		10D8D4341E4A7EF0007D8AE9 /* PhotoCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D586B533AA8FCA1FFD0962E8 /* PhotoCaptureService.swift */; };
@@ -46,6 +47,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		0830A523D17A87DC3EEE23A4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		00E1F43E8A1F741AACD1A1C6 /* CameraCaptureView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCaptureView.swift; sourceTree = "<group>"; };
 		036C37B0BA4C332BDD6F6D60 /* SessionListViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionListViewModel.swift; sourceTree = "<group>"; };
 		104AE30476BBEF2525C725C4 /* Spacing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spacing.swift; sourceTree = "<group>"; };
@@ -190,6 +192,7 @@
 			isa = PBXGroup;
 			children = (
 				A862F169AE08E86276234CB6 /* Info.plist */,
+				0830A523D17A87DC3EEE23A4 /* Assets.xcassets */,
 				59ED9CFFD2DE085F9BDF37FB /* Localizable.strings */,
 			);
 			path = Resources;
@@ -249,6 +252,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				F2773C4EFEAA8DECB3D50604 /* Localizable.strings in Resources */,
+				816FBCE1141911FAFD15C628 /* Assets.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -370,7 +374,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
-				SWIFT_VERSION = 5.9;
+				SWIFT_VERSION = 5.0;
 			};
 			name = Debug;
 		};
@@ -378,7 +382,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
 				EXCLUDED_SOURCE_FILE_NAMES = "AuthView.swift AuthViewModel.swift ImportSessionView.swift SyncManager.swift";
 				DEVELOPMENT_TEAM = 3NHA92BP2X;
 				INFOPLIST_FILE = ConferenceNoteAI/Resources/Info.plist;
@@ -387,7 +393,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.conferencenoteai;
+				PRODUCT_BUNDLE_IDENTIFIER = com.acquah.networknotes;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -397,7 +403,9 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				MARKETING_VERSION = 0.1.0;
 				EXCLUDED_SOURCE_FILE_NAMES = "AuthView.swift AuthViewModel.swift ImportSessionView.swift SyncManager.swift";
 				DEVELOPMENT_TEAM = 3NHA92BP2X;
 				INFOPLIST_FILE = ConferenceNoteAI/Resources/Info.plist;
@@ -406,7 +414,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.example.conferencenoteai;
+				PRODUCT_BUNDLE_IDENTIFIER = com.acquah.networknotes;
 				SDKROOT = iphoneos;
 				TARGETED_DEVICE_FAMILY = "1,2";
 			};
@@ -464,7 +472,7 @@
 				SDKROOT = iphoneos;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
-				SWIFT_VERSION = 5.9;
+				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
 		};
